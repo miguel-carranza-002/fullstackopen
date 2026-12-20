@@ -1,36 +1,72 @@
 import { useState, useEffect } from 'react'
-import axios from 'axios'
 import Filter from './Filter'
 import PersonForm from './PersonForm'
 import Persons from './Persons'
+import personService from './services/persons'
 
 const App = () => {
   const [persons, setPersons] = useState([])
   const [newName, setNewName] = useState('')
   const [newNumber, setNewNumber] = useState('')
   const [query, setQuery] = useState('')
-
+  
+  // Pull data from server
   useEffect(() => {
-    axios
-    .get('http://localhost:3001/persons')  
-    .then(response => {
-      setPersons(response.data)
-    })
+    personService
+      .getAll()
+      .then(initialPersons => {
+        setPersons(initialPersons)
+      })
   }, [])
 
+  // Add person to server
   const addPerson = (event) => {
     event.preventDefault()
-    const newPerson = {
-        name: newName,
-        number: newNumber
+    
+    const existingPerson = persons.find(person => person.name === newName)
+    
+    if (existingPerson) {
+      updateNumber(existingPerson)
+    } else {
+      createPerson()
     }
-    if (persons.some(person => person.name === newName)) {
-      alert(`${newName} is already added to the phonebook`)
-      return
-    }
-    setPersons(persons.concat(newPerson))
+  }
+
+  // addPerson helper functions
+  const resetForm = () => {
     setNewName('')
     setNewNumber('')
+  }
+  const createPerson = () => {
+    personService
+      .create({ name: newName, number: newNumber})
+      .then(returnedPerson => {
+        setPersons(persons.concat(returnedPerson))
+        resetForm() 
+      })
+  }
+
+  const updateNumber = (existingPerson) => {
+    const message = `${newName} is already added to the phonebook, replace the old number with a new one?`
+
+    if (!window.confirm(message)) return
+    personService
+      .update(existingPerson.id, { ...existingPerson, number: newNumber })
+      .then(returnedPerson => {
+        setPersons(persons.map( person => 
+          person.id === returnedPerson.id ? returnedPerson : person
+        ))
+        resetForm()
+      })
+  }
+  
+  // Delete person from server
+  const deletePerson = (id, name) => {
+    if (!window.confirm(`Delete ${name}?`)) return
+    
+    personService
+      .remove(id)
+      .then(() => setPersons(persons.filter(person => person.id !== id)))
   }
 
   const personsToShow = persons.filter(person => 
@@ -63,7 +99,7 @@ const App = () => {
       
       <h2>Numbers</h2>
 
-      <Persons personsToShow={personsToShow}/>
+      <Persons personsToShow={personsToShow} onDelete={deletePerson}/>
     </div>
   )
 }
