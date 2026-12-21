@@ -1,14 +1,16 @@
 import { useState, useEffect } from 'react'
-import Filter from './Filter'
-import PersonForm from './PersonForm'
-import Persons from './Persons'
+import Filter from './components/Filter'
+import PersonForm from './components/PersonForm'
+import Persons from './components/Persons'
 import personService from './services/persons'
+import Notification from './components/Notification'
 
 const App = () => {
   const [persons, setPersons] = useState([])
   const [newName, setNewName] = useState('')
   const [newNumber, setNewNumber] = useState('')
   const [query, setQuery] = useState('')
+  const [notification, setNotification] = useState(null)
   
   // Pull data from server
   useEffect(() => {
@@ -22,7 +24,6 @@ const App = () => {
   // Add person to server
   const addPerson = (event) => {
     event.preventDefault()
-    
     const existingPerson = persons.find(person => person.name === newName)
     
     if (existingPerson) {
@@ -42,7 +43,11 @@ const App = () => {
       .create({ name: newName, number: newNumber})
       .then(returnedPerson => {
         setPersons(persons.concat(returnedPerson))
+        showNotification(`Added ${returnedPerson.name}`, 'success')
         resetForm() 
+      })
+      .catch(() => {
+        showNotification(`Could not add ${newName}`, 'error')
       })
   }
 
@@ -56,7 +61,12 @@ const App = () => {
         setPersons(persons.map( person => 
           person.id === returnedPerson.id ? returnedPerson : person
         ))
+        showNotification(`Updated ${returnedPerson.name}'s number to ${returnedPerson.number}`, 'success')
         resetForm()
+      })
+      .catch(() => {
+        showNotification(`Information of ${existingPerson.name} has already been removed from the server`, 'error')
+        setPersons(persons.filter(person => person.id !== existingPerson.id))
       })
   }
   
@@ -66,12 +76,24 @@ const App = () => {
     
     personService
       .remove(id)
-      .then(() => setPersons(persons.filter(person => person.id !== id)))
+      .then(() => {
+        setPersons(persons.filter(person => person.id !== id))
+        showNotification(`${name} has been deleted`, 'success')
+      })
+      .catch(() => {
+        showNotification(`Information of ${name} has already been removed from the server`, 'error')
+        setPersons(persons.filter(person => person.id !== id))
+      })
   }
 
   const personsToShow = persons.filter(person => 
     person.name.toLowerCase().includes(query.toLowerCase())
   )
+
+  const showNotification = (message, type = 'success') => {
+    setNotification({message, type})
+    setTimeout(()=> setNotification(null), 5000)
+  }
 
   const handleQueryChange = (event) => {
         setQuery(event.target.value)
@@ -86,6 +108,7 @@ const App = () => {
   return (
     <div>
       <h2>Phonebook</h2>
+      <Notification notification={notification}/>
       <Filter query={query} onChange={handleQueryChange}/>
   
       <h2>Add a New Person</h2>
